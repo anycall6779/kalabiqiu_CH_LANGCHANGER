@@ -1,23 +1,28 @@
 @echo off
 setlocal
-echo ========================================
-echo   Strinova Korean Patch 26SP6 (863494)
-echo ========================================
-echo Auto-detecting the game folder...
-echo.
-if "%~1"=="" (
-  powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch_patch.ps1"
-) else (
-  powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch_patch.ps1" -GameRoot "%~1"
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%PS%" (
+ echo Windows PowerShell is required. This patch is for Windows.
+ pause
+ exit /b 1
 )
+if not exist "%~dp0launch_patch.ps1" (
+ echo Please extract ALL files from the ZIP first, then run this file again.
+ pause
+ exit /b 1
+)
+"%PS%" -NoProfile -Command "if ($PSVersionTable.PSVersion.Major -lt 5) { exit 5 }"
+if errorlevel 1 (
+ echo Windows PowerShell 5.1 or later is required.
+ pause
+ exit /b 1
+)
+echo Auto-detecting the game folder...
+"%PS%" -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch_patch.ps1" -GameRoot "%~1"
 set "rc=%ERRORLEVEL%"
 echo.
-if "%rc%"=="0" (
-  echo [OK] Patch installation completed.
-) else (
-  echo [FAILED] Patch failed with exit code %rc%.
-  echo.
-)
-echo.
+if "%rc%"=="0" echo [OK] Completed.
+if not "%rc%"=="0" echo [STOPPED] See the message above.
 pause
 endlocal & exit /b %rc%

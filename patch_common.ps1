@@ -7,9 +7,11 @@ function Find-GameRootFromPath([string]$Path) {
     if (!$item) { return $null }
     $p = if ($item.PSIsContainer) { $item.FullName } else { $item.DirectoryName }
     for ($i=0; $i -lt 8 -and $p; $i++) {
-        $v = Join-Path $p 'Version.txt'
-        if ((Test-Path -LiteralPath $v -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $p 'PM\Content') -PathType Container)) {
-            if ((Get-Content -LiteralPath $v -Raw).Trim() -match '^\d+$') { return $p }
+        foreach ($relative in @('Version.txt','PM\Binaries\Win64\CalabiyauVideo\version')) {
+            $v = Join-Path $p $relative
+            if ((Test-Path -LiteralPath $v -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $p 'PM\Content') -PathType Container)) {
+                try { if ((Get-Content -LiteralPath $v -Raw -ErrorAction Stop).Trim() -match '^\d+$') { return $p } } catch { }
+            }
         }
         $p = Split-Path -Path $p -Parent
     }
@@ -21,7 +23,11 @@ function Save-DetectedGameRoot([string]$Root) {
     return $Root
 }
 function Resolve-GameRoot([string]$ExplicitRoot, [switch]$NoPrompt) {
-    if ($ExplicitRoot) { return (Resolve-Path -LiteralPath $ExplicitRoot).Path }
+    if ($ExplicitRoot) {
+        $found = Find-GameRootFromPath $ExplicitRoot
+        if ($found) { return $found }
+        return (Resolve-Path -LiteralPath $ExplicitRoot).Path
+    }
     $found = Find-GameRootFromPath $PSScriptRoot
     if ($found) { return Save-DetectedGameRoot $found }
     $cache = Join-Path $PSScriptRoot 'game_path.txt'
@@ -30,7 +36,7 @@ function Resolve-GameRoot([string]$ExplicitRoot, [switch]$NoPrompt) {
         if ($found) { return Save-DetectedGameRoot $found }
     }
     # Probe known library locations on every ready local disk; no full-disk scan.
-    $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' })
+    $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -in @('Fixed','Removable') })
     $libraries = @('WeGameApps','WeGameAppsLibrary','Games\WeGameApps','Games\WeGame','WeGame','Tencent\WeGameApps','Program Files\WeGameApps','Program Files (x86)\WeGameApps')
     foreach ($drive in $drives) {
         foreach ($library in $libraries) {
@@ -59,13 +65,14 @@ function Resolve-GameRoot([string]$ExplicitRoot, [switch]$NoPrompt) {
         }
     } catch { }
     # A bounded scan only inside game-related top-level folders (four levels).
+    $scanTimer = [Diagnostics.Stopwatch]::StartNew()
     foreach ($drive in $drives) {
         $queue = New-Object System.Collections.Queue
-        foreach ($folder in @(Get-ChildItem -LiteralPath $drive.RootDirectory.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'game|tencent|calabiyau|2001755' })) {
+        foreach ($folder in @(Get-ChildItem -LiteralPath $drive.RootDirectory.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(Windows|Users|ProgramData|\$Recycle.Bin|System Volume Information)$' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })) {
             $queue.Enqueue(@($folder.FullName,0))
         }
         $visited=0
-        while ($queue.Count -and $visited -lt 200) {
+        while ($queue.Count -and $visited -lt 400 -and $scanTimer.Elapsed.TotalSeconds -lt 8) {
             $pair=$queue.Dequeue(); $visited++
             $found = Find-GameRootFromPath $pair[0]
             if ($found) { return Save-DetectedGameRoot $found }
