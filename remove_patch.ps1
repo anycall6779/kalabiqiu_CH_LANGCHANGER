@@ -1,28 +1,34 @@
+# 26SP5 restore-original / restore-original-absence workflow.
 [CmdletBinding()]
-param([string]$GameRoot='')
-$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
-$packageRoot=$PSScriptRoot
-function Resolve-GameRoot([string]$packageRoot){$p=(Resolve-Path $packageRoot).Path;for($i=0;$i -lt 6;$i++){if((Test-Path (Join-Path $p 'Version.txt')) -or (Test-Path (Join-Path $p 'PM\Binaries\Win64\CalabiyauVideo\version'))){return $p};$next=Split-Path $p -Parent;if($next -eq $p){break};$p=$next};throw 'Game root could not be located from the patch folder.'}
-if(!$GameRoot){$GameRoot=Resolve-GameRoot $packageRoot};$GameRoot=(Resolve-Path $GameRoot).Path
-function Get-Version([string]$root){foreach($p in @((Join-Path $root 'Version.txt'),(Join-Path $root 'PM\Binaries\Win64\CalabiyauVideo\version'))){if(Test-Path $p){$v=(Get-Content $p -Raw).Trim();if($v -match '^\d+(?:\.\d+)*$'){return $v}}};throw 'Game version could not be detected.'}
-$version=Get-Version $GameRoot;$locres=Join-Path $GameRoot 'PM\Content\Localization\Game\zh-Hans\Game.locres';$managed=Join-Path $GameRoot "_ko_patch_work\backups\managed_$version";$previous=Join-Path $managed 'Game.locres.previous'
-if(Get-Process|Where-Object {$_.ProcessName -match '^(Strinova|Calabiyau|ACE|ACE_.*)$'}){throw 'Game or ACE process is running; close it first.'}
-if(Test-Path $previous){
-  $locresDir=Split-Path $locres -Parent;New-Item -ItemType Directory -Force $locresDir|Out-Null
-  $tmp="$locres.$PID.restore.tmp";Copy-Item $previous $tmp -Force;Move-Item $tmp $locres -Force;Write-Host "Restored pre-patch localization for detected version $version";exit 0
+param([string]$GameRoot = '')
+. (Join-Path $PSScriptRoot 'patch_common.ps1')
+$GameRoot = Resolve-GameRoot $GameRoot
+$version = Get-Version $GameRoot
+Assert-GameClosed
+$managed = Join-Path $GameRoot "_ko_patch_work\backups\managed_26sp6_upload_$version"
+$statePath = Join-Path $managed 'installation.json'
+if (!(Test-Path -LiteralPath $statePath)) { throw 'Managed installation record not found; refusing to guess.' }
+$state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+if ($state.game_version -ne $version) { throw 'Backup record version mismatch.' }
+$locres = Join-Path $GameRoot 'PM\Content\Localization\Game\zh-Hans\Game.locres'
+$installedCopy = Get-ManagedPath $managed $state.installed_file
+if (!(Test-SameFileBytes $locres $installedCopy)) { throw 'Current localization was changed outside this installer. It was not overwritten.' }
+if ($state.original_present) {
+    $previous = Get-ManagedPath $managed $state.previous_file
+    if (!(Test-Path -LiteralPath $previous -PathType Leaf)) { throw 'Original backup missing.' }
+    $tmp = "$locres.$PID.restore.tmp"
+    try {
+        Copy-Item -LiteralPath $previous -Destination $tmp -Force
+        Assert-GameClosed
+        Move-Item -LiteralPath $tmp -Destination $locres -Force
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp }
+    }
+} else {
+    $recovery = Join-Path $managed ("Game.locres.removed_" + [guid]::NewGuid().ToString('N'))
+    Assert-GameClosed
+    Move-Item -LiteralPath $locres -Destination $recovery
 }
-
-# Older installs could have been patched before the original file was backed up.
-# In that case only remove the loose patch file, so Unreal can fall back to the
-# copy bundled in the game's PAK files. Keep the patched file for recovery.
-$installedMarker=Join-Path $managed 'installed.sha256'
-if(!(Test-Path $locres) -or !(Test-Path $installedMarker)){throw "Managed backup for detected version $version was not found; refusing to guess."}
-$currentHash=(Get-FileHash -LiteralPath $locres -Algorithm SHA256).Hash.ToUpperInvariant()
-$installedHash=(Get-Content -LiteralPath $installedMarker -Raw).Trim().ToUpperInvariant()
-if($currentHash -ne $installedHash){throw "Managed backup for detected version $version was not found, and the current localization file is not the managed patch; refusing to overwrite."}
-$recoveryDir=Join-Path $GameRoot '_ko_patch_work\recovery';New-Item -ItemType Directory -Force $recoveryDir|Out-Null
-$recovery=Join-Path $recoveryDir "Game.locres.patched_$version"
-Move-Item -LiteralPath $locres -Destination $recovery -Force
-Write-Host "Removed loose localization patch for version $version"
-Write-Host "The patched file was preserved at: $recovery"
-Write-Host 'The game should now use its packaged localization file.'
+$archive = Join-Path $managed ("installation.restored_" + [guid]::NewGuid().ToString('N') + '.json')
+Move-Item -LiteralPath $statePath -Destination $archive
+Write-Host "Restored pre-patch localization state for version $version. Backup files retained."

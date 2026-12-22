@@ -1,0 +1,28 @@
+{
+  "china_version": "863494",
+  "official_global_version": "1.12.3.5",
+  "previous_translation_version": "836858",
+  "base_package": "26SP4/26sp5",
+  "entries": 67857,
+  "counts": {
+    "official_ko": 54020,
+    "previous_user_ko": 13769,
+    "language_neutral": 13,
+    "localhost_5000": 43,
+    "blank_source_preserved": 12
+  },
+  "server_translations_applied": 43,
+  "assistant_manual_translations_used": false,
+  "remaining_translatable": 0,
+  "remaining_without_source": 3,
+  "blank_source_preserved": true,
+  "visible_chinese": 0,
+  "notext_markers": 0,
+  "roundtrip_verified": true,
+  "current_china_source_identifiers_verified": 20134,
+  "server_response_provenance_verified": 43,
+  "file_digest_checks": false,
+  "game_files_modified": false,
+  "runtime_ui_tested": false,
+  "scope": "Current Chinese StringTables plus official global LOCRES and prior user translations; non-StringTable Chinese UAsset text is not fully audited."
+}

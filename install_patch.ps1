@@ -1,49 +1,44 @@
+# 26SP5 layout and loose-localization installation workflow.
 [CmdletBinding()]
-param([string]$GameRoot='')
-$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
-$packageRoot=$PSScriptRoot
-function Get-Sha256([string]$path){
-  if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw "File not found: $path"}
-  $sha=[System.Security.Cryptography.SHA256]::Create()
-  try{
-    $stream=[System.IO.File]::OpenRead($path)
-    try{return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','')}
-    finally{$stream.Dispose()}
-  }finally{$sha.Dispose()}
+param([string]$GameRoot = '', [switch]$CheckOnly)
+. (Join-Path $PSScriptRoot 'patch_common.ps1')
+$GameRoot = Resolve-GameRoot $GameRoot -NoPrompt:$CheckOnly
+$version = Get-Version $GameRoot
+$catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'patch_catalog.json') -Raw | ConvertFrom-Json
+$entries = @($catalog.entries | Where-Object { $_.china_version -eq $version })
+if ($entries.Count -ne 1) { throw "No prepared localization for version $version. Refusing a different version." }
+$entry = $entries[0]
+$payload = Join-Path $PSScriptRoot ($entry.payload -replace '/', '\')
+if (!(Test-Path -LiteralPath $payload -PathType Leaf)) { throw "Payload missing: $payload" }
+if ((Get-Item -LiteralPath $payload).Length -eq 0) { throw 'Payload is empty.' }
+if ($CheckOnly) { Write-Host "Prepared payload found for exact version $version. No files changed."; return }
+Assert-GameClosed
+$locres = Join-Path $GameRoot 'PM\Content\Localization\Game\zh-Hans\Game.locres'
+$managed = Join-Path $GameRoot "_ko_patch_work\backups\managed_26sp6_upload_$version"
+$statePath = Join-Path $managed 'installation.json'
+New-Item -ItemType Directory -Path $managed -Force | Out-Null
+if (Test-Path -LiteralPath $statePath) {
+    $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+    if ($state.game_version -ne $version) { throw 'Backup record belongs to another game version.' }
+    if ($state.original_present -and !(Test-Path -LiteralPath (Get-ManagedPath $managed $state.previous_file))) { throw 'Original backup is missing; refusing to overwrite it.' }
+} else {
+    $id = [guid]::NewGuid().ToString('N')
+    $present = Test-Path -LiteralPath $locres -PathType Leaf
+    $previousName = "Game.locres.previous_$id"
+    if ($present) { Copy-Item -LiteralPath $locres -Destination (Get-ManagedPath $managed $previousName) }
+    $state = [pscustomobject]@{game_version=$version;original_present=[bool]$present;previous_file=$previousName;installed_file="Game.locres.installed_$id";installed_at=''}
 }
-function Resolve-GameRoot([string]$packageRoot){
-  $p=(Resolve-Path $packageRoot).Path
-  for($i=0;$i -lt 6;$i++){
-    if((Test-Path (Join-Path $p 'Version.txt')) -or (Test-Path (Join-Path $p 'PM\Binaries\Win64\CalabiyauVideo\version'))){return $p}
-    $next=Split-Path $p -Parent; if($next -eq $p){break}; $p=$next
-  }
-  throw 'Game root could not be located from the patch folder.'
+$state.installed_at = Get-Date -Format o
+$state | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
+New-Item -ItemType Directory -Path (Split-Path -Path $locres -Parent) -Force | Out-Null
+$tmp = "$locres.$PID.tmp"
+try {
+    Copy-Item -LiteralPath $payload -Destination $tmp -Force
+    Assert-GameClosed
+    Move-Item -LiteralPath $tmp -Destination $locres -Force
+    Copy-Item -LiteralPath $payload -Destination (Get-ManagedPath $managed $state.installed_file) -Force
+} finally {
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp }
 }
-if(!$GameRoot){$GameRoot=Resolve-GameRoot $packageRoot}
-$GameRoot=(Resolve-Path $GameRoot).Path
-$catalog=Get-Content (Join-Path $packageRoot 'patch_catalog.json') -Raw|ConvertFrom-Json
-function Get-Version([string]$root){
-  foreach($p in @((Join-Path $root 'Version.txt'),(Join-Path $root 'PM\Binaries\Win64\CalabiyauVideo\version'))){
-    if(Test-Path $p){$v=(Get-Content $p -Raw).Trim();if($v -match '^\d+(?:\.\d+)*$'){return $v}}
-  }; throw 'Game version could not be detected.'
-}
-$version=Get-Version $GameRoot
-$entry=@($catalog.entries)|Where-Object {$_.china_version -eq $version}|Select-Object -First 1
-if(!$entry){$known=(@($catalog.entries)|ForEach-Object {$_.china_version}) -join ', ';throw "No prepared localization for detected version $version. Known prepared versions: $known. Refusing to guess or overwrite."}
-$payload=Join-Path $packageRoot ($entry.payload -replace '/','\');$locres=Join-Path $GameRoot 'PM\Content\Localization\Game\zh-Hans\Game.locres'
-if(!(Test-Path $payload)){throw "Payload missing: $payload"}
-if((Get-Sha256 $payload).ToUpperInvariant() -ne $entry.sha256.ToUpperInvariant()){throw 'Payload SHA-256 mismatch.'}
-if(Get-Process|Where-Object {$_.ProcessName -match '^(Strinova|Calabiyau|ACE|ACE_.*)$'}){throw 'Game or ACE process is running; close it first.'}
-$managed=Join-Path $GameRoot "_ko_patch_work\backups\managed_$version";New-Item -ItemType Directory -Force $managed|Out-Null
-if(Test-Path $locres){
-  $old=(Get-Sha256 $locres).ToUpperInvariant()
-  if($old -ne $entry.sha256.ToUpperInvariant() -and !(Test-Path (Join-Path $managed 'Game.locres.previous'))){Copy-Item $locres (Join-Path $managed 'Game.locres.previous')}
-  Set-Content (Join-Path $managed 'previous.sha256') $old -Encoding ascii
-}
-$locresDir=Split-Path $locres -Parent;New-Item -ItemType Directory -Force $locresDir|Out-Null
-$tmp="$locres.$PID.tmp";Copy-Item $payload $tmp -Force
-if((Get-Sha256 $tmp).ToUpperInvariant() -ne $entry.sha256.ToUpperInvariant()){Remove-Item $tmp -Force;throw 'Temporary copy hash mismatch.'}
-Move-Item $tmp $locres -Force
-if((Get-Sha256 $locres).ToUpperInvariant() -ne $entry.sha256.ToUpperInvariant()){throw 'Installed hash verification failed.'}
-Set-Content (Join-Path $managed 'installed.sha256') $entry.sha256 -Encoding ascii
-Write-Host "Installed prepared localization for detected version $version"
+Write-Host "Installed Korean localization for version $version"
+Write-Host "Original backup preserved at: $managed"

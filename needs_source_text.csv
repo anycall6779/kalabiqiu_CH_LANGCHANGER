@@ -1,0 +1,4 @@
+﻿namespace,key,source_hash,category,chinese,current_untranslated_text,korean,official_korean,previous_korean,official_status,previous_status,reason,source_evidence
+ST_Setting,SwitchTeamChatDesc_2,2172022818,NoTextFound, ,!NoTextFound!,,!NoTextFound!, ,placeholder:NoTextFound,blank_or_whitespace,official:placeholder:NoTextFound; previous:blank_or_whitespace,current_china_stringtable
+ST_Setting,SwitchTeamChatJump_2,2172022818,NoTextFound, ,!NoTextFound!,,!NoTextFound!, ,placeholder:NoTextFound,blank_or_whitespace,official:placeholder:NoTextFound; previous:blank_or_whitespace,current_china_stringtable
+ST_Setting,VoiceInputModeDesc_2,2172022818,NoTextFound, ,!NoTextFound!,,!NoTextFound!, ,placeholder:NoTextFound,blank_or_whitespace,official:placeholder:NoTextFound; previous:blank_or_whitespace,current_china_stringtable

@@ -1,84 +1,47 @@
-# Calabiyau 중국 서버 한국어 최적화 패치
+# Calabiyau 중국판 한국어 패치 — 26SP6
 
-중국 서버 클라이언트의 문화권을 `zh-Hans`로 유지하면서 글로벌판 공식 한국어와
-검증된 추가 한국어 번역을 표시하는 비공식 사용자 패치입니다.
+최신 대상: **WeGame 중국판 863494** / 공식 글로벌 한국어 **1.12.3.5**.
 
-## 대상
+## 가장 쉬운 설치
 
-- Calabiyau WeGame 중국판
-- 지원 게임 버전: `775419`, `777031`
-- Windows PowerShell 5.1 이상
+1. 오른쪽 **Releases**에서 **26SP6_863494.zip**을 받습니다.
+2. ZIP을 압축 해제합니다. 압축 안에서 실행하지 마세요.
+3. 게임을 완전히 종료하고 **run.bat을 더블클릭**합니다.
 
-설치 스크립트가 게임의 `Version.txt`를 읽어 중국판 빌드 번호를 자동 감지하고,
-`versions\<빌드 번호>`에 있는 정확히 일치하는 LOCRES만 선택합니다. 저장소에 없는
-새 버전이면 오래된 패치를 적용하지 않고 안전하게 중단합니다.
+패치 폴더를 게임 안으로 옮기거나 명령어를 입력할 필요가 없습니다.
+로컬 드라이브의 WeGame 라이브러리, 설치 정보와 실행 경로를 자동으로 찾습니다.
+못 찾았을 때만 폴더 선택창이 뜹니다. `Version.txt`와 `PM` 폴더가 있는 게임 폴더를 선택하면 됩니다.
+선택한 위치는 다음 실행을 위해 기억합니다. 게임 실행 중이면 종료 안내가 표시되며 강제 종료하지 않습니다.
 
-## 최신 버전 777031 구성
+제거·설치 전 상태 복원은 **remove_patch.bat**을 실행하세요.
 
-- 글로벌 `1.10.1.3` 공식 한국어: 51,518개
-- 공식 한국어가 없을 때 보존한 기존 번역: 10,066개
-- 전체 한국어 엔트리: 61,584개
-- 중국어 기본 표시 엔트리: 3,640개
-- LOCRES 형식: v2, namespace 637개
-- 파일 크기: 5,654,696바이트
-- SHA-256: `36BCCADBB543512FB4CC6028844B7F3DF1D3456732F76D71FE066E2A1CE02961`
-- 폰트 raw-data cache: 32MB
-- 문화권: `zh-Hans` 유지
-- `Language=ko`: 사용하지 않음
+## 이번 업데이트
 
-PAK, SIG, 실행 파일, ACE 또는 서명 검사를 수정하거나 우회하지 않습니다.
+- 공식 한국어 → 이전 사용자 번역 → 로컬 번역 서버 결과 순으로 병합.
+- 총 **67,857개 항목**, 로컬 서버 번역 **43개** 반영.
+- assistant가 직접 작성했던 임시 번역 42개는 사용하지 않았습니다.
+- 확보한 LOCRES/StringTable 검사 범위에서 중국어/NOTEXT 잔존 0개.
+- 원문 공백 3개는 추정 번역하지 않고 공백 유지 (`needs_source_text.csv`).
+- 파일 SHA 검사 없이 설치·제거합니다. 정확한 게임 버전 확인과 최초 원본 백업은 유지합니다.
+- 설치/재설치/복구, 원래 파일 부재 복원, 외부 변경 보호와 게임 실행 중 차단을 가상 폴더에서 검사했습니다.
 
-## 설치
+**실제 게임 화면 검증은 아직 하지 않았습니다.** StringTable 밖 중국판 UAsset 텍스트는 전수 조사하지 않았습니다.
 
-1. 게임을 완전히 종료합니다.
-2. 이 저장소 폴더 전체를 Calabiyau 게임 설치 폴더 안에 둡니다.
-3. 저장소 폴더에서 PowerShell을 열고 실행합니다.
+## 지원 버전과 파일
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install_patch.ps1
-```
+최신 릴리즈 ZIP은 **863494 전용**입니다. 다른 버전에 강제 적용하지 않습니다.
+저장소에는 과거 버전 자료도 보존되어 있습니다. 다른 버전용 패치는 해당 과거 릴리즈를 이용하세요.
 
-스크립트는 상위 폴더를 검색해 `Version.txt`와 `PM\Content\Paks`가 있는 게임 루트를
-자동으로 찾고, 감지한 버전에 맞는 패키지의 파일 크기와 SHA-256을 모두 확인합니다.
+설치 대상은 `PM/Content/Localization/Game/zh-Hans/Game.locres` 하나입니다.
+원본 PAK/SIG/실행 파일이나 안티치트를 수정하지 않습니다. 문화권은 `zh-Hans`를 유지합니다.
+백업은 게임 폴더의 `_ko_patch_work/backups/managed_26sp6_upload_<버전>`에 남깁니다.
+제거 시 설치 당시 사본과 직접 내용을 비교해 외부에서 변경된 파일을 보호합니다.
+기존의 optimization/loose/version 도구는 과거 작업 자료입니다. 최신 설치는 `run.bat`만 이용하세요.
 
-설치 전 버전 감지만 확인하려면 다음 명령을 사용할 수 있습니다.
+명시적으로 경로를 지정할 경우:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\detect_patch_version.ps1
+.\run.bat "GAME_ROOT"
 ```
 
-설치되는 항목:
-
-- `<게임 폴더>\PM\Content\Localization\Game\zh-Hans\Game.locres`
-- `%LOCALAPPDATA%\Calabiyau\Saved\Config\WindowsNoEditor\Engine.ini`의 관리형
-  32MB 폰트 캐시 블록
-
-기존 대상 파일과 설정은 저장소의 `optimization_backups`에 백업됩니다.
-
-## 제거
-
-게임을 종료하고 실행합니다.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\remove_patch.ps1
-```
-
-알려진 패치 해시와 일치하는 loose LOCRES 및 이 패치가 추가한 설정 블록만 제거합니다.
-다른 사용자 설정이나 원본 패키지 파일은 제거하지 않습니다.
-
-## 확인된 사항
-
-- LOCRES 직렬화 왕복 및 키·source hash·번역 일치 검증
-- 설치 → 제거 → 원본 설정 해시 복구 → 재설치 왕복 검증
-- PowerShell 스크립트 구문 및 설정 추가·제거 왕복 검증
-- 버전 자동 감지, manifest 해시·크기 확인 및 경로 이탈 방지 검증
-- 현재 버전 원본 PAK 106개 / SIG 106개 유지
-- unsigned `Game_Patch_WindowsNoEditor_999_P.pak` 미사용
-
-## 주의
-
-- 게임 업데이트 후 저장소에 같은 빌드 번호의 패키지가 없다면 설치가 중단되는 것이 정상입니다.
-- 신규 중국판 콘텐츠나 글로벌판과 충돌하는 텍스트는 중국어로 표시될 수 있습니다.
-- 회사 저작권명, `日本語` 언어명, 맵 제작자명과 사용자명은 고유 표기를 유지합니다.
-- 게임 내 탭 로딩 개선 정도는 저장장치, UI 자산 및 웹뷰 상태에 따라 다를 수 있습니다.
-- 배포 전 [NOTICE.md](NOTICE.md)의 권리 관련 안내를 확인하세요.
+권리 및 비공식 패치 안내는 [NOTICE.md](NOTICE.md)를 참고하세요.

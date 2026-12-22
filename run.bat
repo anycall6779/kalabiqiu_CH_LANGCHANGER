@@ -1,11 +1,15 @@
 @echo off
 setlocal
 echo ========================================
-echo   Strinova Korean Patch 26SP5
+echo   Strinova Korean Patch 26SP6 (863494)
 echo ========================================
 echo Auto-detecting the game folder...
 echo.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_patch.ps1"
+if "%~1"=="" (
+  powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch_patch.ps1"
+) else (
+  powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch_patch.ps1" -GameRoot "%~1"
+)
 set "rc=%ERRORLEVEL%"
 echo.
 if "%rc%"=="0" (
